@@ -26,8 +26,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Final
 
-# v1.0.276.
-PORTED_ACTION_SHA: Final = "f3b070c88125d33dbae5653df5f143101d4ea9dc"
+# v1.0.290.
+PORTED_ACTION_SHA: Final = "4411a9e9b0283becf4b924f7bce360fd7756c78c"
 
 # JavaScript's \s and String.prototype.trim() set, which is not quite Python's.
 _JS_SPACE: Final = "".join(
@@ -251,7 +251,9 @@ def parse_sdk_options(claude_args: str) -> SdkOptions:
         extra_args.pop("allowedTools", None), extra_args.pop("allowed-tools", None)
     )
     disallowed = _tool_rules(
-        extra_args.pop("disallowedTools", None), extra_args.pop("disallowed-tools", None)
+        extra_args.pop("disallowedTools", None),
+        extra_args.pop("disallowed-tools", None),
+        deduplicate=False,
     )
     setting_sources = extra_args.pop("setting-sources", None)
     return SdkOptions(
@@ -268,14 +270,17 @@ def parse_sdk_options(claude_args: str) -> SdkOptions:
     )
 
 
-def _tool_rules(*values: str | None) -> list[str]:
+def _tool_rules(*values: str | None, deduplicate: bool = True) -> list[str]:
+    """The comma-split rules, in order. The action deduplicates allow rules but not deny
+    rules, whose comma-split pieces the SDK joins again."""
     joined = _ACCUMULATE_DELIMITER.join(value for value in values if value)
     rules = (
         rule.strip(_JS_SPACE)
         for value in joined.split(_ACCUMULATE_DELIMITER)
         for rule in value.split(",")
     )
-    return list(dict.fromkeys(rule for rule in rules if rule))
+    kept = [rule for rule in rules if rule]
+    return list(dict.fromkeys(kept)) if deduplicate else kept
 
 
 def _parse_int(text: str) -> int | None:
