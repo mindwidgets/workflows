@@ -26,5 +26,4 @@ ruff, ruff format, mypy, actionlint and check-dependabot (which validates `.gith
 
 ## Judgement calls
 
-- **Docs agree with the change.** When a diff changes behaviour, every prose description of that behaviour must still be true: `README.md`, `AGENTS.md`, `docs/agents/`, docstrings and `GLOSSARY.md`. Search the repo for the changed names and the behaviour's key words, and flag any sentence the diff makes false, including lines the diff never touched.
 - **Nothing private.** The repo is public: flag any reference to a private repo or a path on a maintainer's machine.
