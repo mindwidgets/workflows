@@ -245,7 +245,7 @@ jobs:
           #   and the runner's own directories beside the checkout (~ is /home/runner and the
           #   checkout is under ~/work, so ~ itself can't be denied: a deny beats every allow).
           #   ~/work/_temp holds the tools checkout too. An absolute path takes two slashes
-          #   (//proc/**): in user settings, one slash is relative to ~/.claude.
+          #   (//proc/**): in a settings file, one slash is relative to that file's directory.
           settings: |
             {
               "permissions": {
