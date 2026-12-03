@@ -132,10 +132,7 @@ Your repo keeps its own Claude credential as a repository secret, and the caller
 
 Dependabot (`.github/dependabot.yml`) checks the pinned actions (`github-actions`), the Python packages in `uv.lock` (`uv`) and the pre-commit hooks (`pre-commit`) weekly, and proposes each bump as a PR, which CI checks like any other. Each ecosystem's minor and patch updates arrive together in one PR; each major update arrives in its own PR, so a breaking one never holds up routine bumps. Actions stay pinned by full SHA, and Dependabot moves the SHA and its `# vX.Y.Z` comment together.
 
-Two bumps need more than merging the PR:
-
-- **`anthropics/claude-code-action`:** its Dependabot PR fails CI on purpose, until the port the triage tests use is rechecked against the new version (see [Bumping `claude-code-action`](#bumping-claude-code-action)).
-- **uv itself:** Dependabot never reads values under `with:`, so it never moves the uv release the `setup-uv` steps install. Bump it by hand (see [Bumping uv](#bumping-uv)).
+One bump needs more than merging the PR: uv itself. Dependabot never reads values under `with:`, so it never moves the uv release the `setup-uv` steps install. Bump it by hand (see [Bumping uv](#bumping-uv)).
 
 ## Maintaining triage
 
@@ -143,15 +140,13 @@ The history behind these rules is in aura-prototype, triage's first consumer: th
 
 ### Editing `claude_args`
 
-`claude_args` in `triage.yml` carries Claude's whole sandbox: model, turn cap, `--setting-sources user`, `--permission-mode dontAsk`, the allow and deny rules and the decision schema. Never put a comment inside it; explain the flags in YAML comments above the key. `claude-code-action` puts its own flags in front of the first line, so a comment there is no longer a whole-line comment, and its parser treats an unquoted `#` (even mid-word) as a comment running to the end of the input. Every flag after it is silently dropped: Claude runs with no model, turn cap, schema or allow and deny rules, and with the checkout's own settings loaded, on a run that still shows green. That happened once (#1407 above).
+Claude's sandbox lives in the Claude step's `settings` input in `triage.yml`, not in `claude_args`. The action writes that input to the runner's user settings file, and it holds every permission rule: `defaultMode: "dontAsk"`, which denies every tool call no allow rule covers, the one allow rule (`Read(./**)`), the deny rules and `blockReadsOutsideWorkingDirectories`. A deny rule wins over every other rule and mode. Write an absolute path with two slashes (`Read(//proc/**)`) and a home path with `~/`: in a settings file, a single leading slash is relative to that file's directory. A `defaultMode` other than `auto` also stops the action from putting `--permission-mode auto` in front of `claude_args`.
 
-`scripts/triage/tests/test_workflow.py` guards it: it runs `claude_args` through a port of the pinned action's parser, with the default inputs and with every shape of model and turn cap the gate accepts, and checks every restriction reaches the CLI.
+`claude_args` keeps four flags: the model, the turn cap, `--setting-sources user` and the decision schema. `--setting-sources user` makes the CLI load only the user settings the action wrote; without it, it would also load the `.claude/settings.json` in your checkout, which your repo controls.
 
-### Bumping `claude-code-action`
+Never put a comment inside `claude_args`; explain the flags in YAML comments above the key. The action puts its own flags in front of the first line, so a comment there is no longer a whole-line comment, and its parser treats an unquoted `#` (even mid-word) as a comment running to the end of the input, silently dropping every flag after it. That happened once (#1407 above), when the rules still lived in `claude_args`.
 
-The port the regression test relies on, `scripts/triage/tests/claude_code_action.py`, is faithful only to the action SHA it names. On any bump of `anthropics/claude-code-action`, recheck the port against the new SHA's `base-action/src/parse-sdk-options.ts`, `src/modes/agent/index.ts` and the `shell-quote` version `base-action/bun.lock` locks, update it and its `PORTED_ACTION_SHA`, and only then merge the bump.
-
-A Dependabot bump of the action can't skip this: `test_the_parser_port_names_the_claude_code_action_sha_the_workflow_pins` in `scripts/triage/tests/test_workflow.py` fails while the SHA `triage.yml` pins differs from the port's `PORTED_ACTION_SHA`. Push the recheck, and the new `PORTED_ACTION_SHA`, to the Dependabot PR's branch, and CI passes again.
+`scripts/triage/tests/test_workflow.py` guards both: `claude_args` holds no `#` and exactly the four flags, and the settings parse as JSON, set `dontAsk`, allow only reads in the checkout and deny every tool and path the sandbox relies on.
 
 ### Bumping uv
 

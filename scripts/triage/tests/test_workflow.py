@@ -1,13 +1,6 @@
-"""Tests for the triage workflow file: its sandbox reaches the CLI, and its privilege shape.
+"""Tests for the triage workflow file: its sandbox settings, and its privilege shape.
 
 The uv pin is checked in CI's workflow too, since both install uv the same way.
-
-The workflow must pin the claude-code-action SHA the parser port was copied from, so a bump
-of the action fails here until the port is rechecked.
-
-The workflow's ``claude_args`` goes through claude-code-action's own parser, after the
-action's flags, so the tests read it from ``triage.yml`` and run it through a port of that
-parser (``scripts.triage.tests.claude_code_action``) rather than a shell.
 """
 
 import json
@@ -30,13 +23,6 @@ from scripts.triage.inputs import (
 )
 from scripts.triage.issue_input import INPUT_PATH
 from scripts.triage.prompt import DEFAULT_LABELS_DOC, DEFAULT_PROJECT_DOCS
-from scripts.triage.tests.claude_code_action import (
-    PORTED_ACTION_SHA,
-    SdkOptions,
-    agent_mode_claude_args,
-    parse_sdk_options,
-    shell_quote_parse,
-)
 
 _ROOT = Path(__file__).resolve().parents[3]
 _WORKFLOW_PATH = _ROOT / ".github" / "workflows" / "triage.yml"
@@ -46,42 +32,7 @@ _JOBS: dict[str, Any] = _WORKFLOW["jobs"]
 _CI: dict[Any, Any] = yaml.safe_load(
     (_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 )
-_SCHEMA = _ROOT / "scripts" / "triage" / "decision.schema.json"
-
-_MODEL_EXPRESSION = "${{ needs.gate.outputs.model }}"
-_MAX_TURNS_EXPRESSION = "${{ needs.gate.outputs.max-turns }}"
-_SCHEMA_EXPRESSION = "${{ steps.load.outputs.schema }}"
 _CLAUDE_SECRETS = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")
-
-# The shape of the action's own MCP config on an issue run; its content doesn't matter here.
-_ACTION_MCP_CONFIG = json.dumps(
-    {
-        "mcpServers": {
-            "github_comment": {
-                "command": "bun",
-                "args": ["run", "/home/runner/work/_actions/github-comment-server.ts"],
-                "env": {"GITHUB_TOKEN": "ghs_placeholder", "REPO_OWNER": "owner"},
-            }
-        }
-    }
-)
-
-# The workflow's settings input sets no permission mode, so the action prefixes auto mode.
-_EACH_ACTION_PREFIX = pytest.mark.parametrize(
-    "auto_mode", [True, False], ids=["auto mode and MCP config", "MCP config only"]
-)
-# The raw model and max-turns inputs: unset (the defaults), and values at the edges of what
-# the gate's validation accepts.
-_EACH_INPUT_SHAPE = pytest.mark.parametrize(
-    ("model_input", "max_turns_input"),
-    [
-        ("", ""),
-        ("a", "1"),
-        ("claude-sonnet-4-5[1m]", str(MAX_TURNS_LIMIT)),
-        ("9]._-[Z", "09"),
-    ],
-    ids=["defaults", "shortest", "longest turn cap", "every model character"],
-)
 
 
 def _claude_step() -> dict[str, Any]:
@@ -90,65 +41,24 @@ def _claude_step() -> dict[str, Any]:
     return step
 
 
-def _workflow_claude_args() -> str:
-    claude_args: str = _claude_step()["with"]["claude_args"]
-    return claude_args
+def _permissions() -> dict[str, Any]:
+    permissions: dict[str, Any] = json.loads(_claude_step()["with"]["settings"])["permissions"]
+    return permissions
 
 
-def _decision_schema() -> dict[str, Any]:
-    """The committed decision schema without ``$schema``, as the load step sends it."""
-    schema: dict[str, Any] = json.loads(_SCHEMA.read_text(encoding="utf-8"))
-    del schema["$schema"]
-    return schema
+def test_claude_runs_in_dont_ask_mode_allowed_only_to_read_the_checkout():
+    # dontAsk denies every call no allow rule covers; any other mode would let the action
+    # prepend --permission-mode auto.
+    permissions = _permissions()
+
+    assert permissions["defaultMode"] == "dontAsk"
+    assert permissions["allow"] == ["Read(./**)"]
+    assert permissions["blockReadsOutsideWorkingDirectories"] is True
 
 
-def _schema_as_the_load_step_writes_it() -> str:
-    """``jq -c 'del(.["$schema"])'``, then every apostrophe as ``\\u0027``."""
-    compact = json.dumps(_decision_schema(), separators=(",", ":"), ensure_ascii=False)
-    return compact.replace("'", "\\u0027")
-
-
-def _substitute(claude_args: str, model: str, max_turns: int) -> str:
-    """*claude_args* with each expression replaced as the runner would fill it in."""
-    for expression, value in (
-        (_MODEL_EXPRESSION, model),
-        (_MAX_TURNS_EXPRESSION, str(max_turns)),
-        (_SCHEMA_EXPRESSION, _schema_as_the_load_step_writes_it()),
-    ):
-        assert expression in claude_args
-        claude_args = claude_args.replace(expression, value)
-    return claude_args
-
-
-def _options(
-    auto_mode: bool, model: str, max_turns: int, claude_args: str | None = None
-) -> SdkOptions:
-    user_args = _substitute(claude_args or _workflow_claude_args(), model, max_turns)
-    return parse_sdk_options(agent_mode_claude_args(user_args, _ACTION_MCP_CONFIG, auto_mode))
-
-
-@_EACH_ACTION_PREFIX
-@_EACH_INPUT_SHAPE
-def test_the_validated_model_and_turn_cap_reach_the_cli(auto_mode, model_input, max_turns_input):
-    model, max_turns = validate_model(model_input), validate_max_turns(max_turns_input)
-
-    options = _options(auto_mode, model, max_turns)
-
-    assert (options.model, options.max_turns) == (model, max_turns)
-
-
-def test_unset_inputs_give_sonnet_and_10_turns():
-    options = _options(True, validate_model(""), validate_max_turns(""))
-
-    assert (
-        (options.model, options.max_turns) == (DEFAULT_MODEL, DEFAULT_MAX_TURNS) == ("sonnet", 10)
-    )
-
-
-@_EACH_ACTION_PREFIX
-@_EACH_INPUT_SHAPE
-def test_the_whole_sandbox_reaches_the_cli(auto_mode, model_input, max_turns_input):
-    required_denies = {
+@pytest.mark.parametrize(
+    "rule",
+    [
         *("Bash", "Edit", "MultiEdit", "Write", "NotebookEdit", "WebFetch", "WebSearch"),
         *("mcp__github", "mcp__github_comment", "mcp__github_file_ops"),
         *("mcp__github_inline_comment", "mcp__github_ci"),
@@ -159,39 +69,32 @@ def test_the_whole_sandbox_reaches_the_cli(auto_mode, model_input, max_turns_inp
         *("Read(//opt/**)", "Read(//usr/**)", "Read(~/.*)", "Read(~/.*/**)"),
         *("Read(~/work/_temp/**)", "Read(~/work/_actions/**)", "Read(~/work/_tool/**)"),
         *("Read(~/actions-runner/**)", "Read(~/runners/**)"),
-    }
-
-    options = _options(auto_mode, validate_model(model_input), validate_max_turns(max_turns_input))
-
-    assert options.setting_sources == ["user"]
-    assert options.permission_mode == "dontAsk"
-    assert options.allowed_tools == ["Read(./**)"]
-    assert options.disallowed_tools is not None
-    assert required_denies <= set(options.disallowed_tools)
-    assert options.has_json_schema
-    assert json.loads(options.extra_args["json-schema"] or "") == _decision_schema()
+    ],
+)
+def test_the_settings_deny_every_write_shell_web_github_and_credential_path(rule):
+    assert rule in _permissions()["deny"]
 
 
-@_EACH_INPUT_SHAPE
-def test_claude_args_holds_no_shell_comment(model_input, max_turns_input):
-    # Stricter than the action, which strips whole-line comments first: no comment at all.
-    claude_args = _substitute(
-        _workflow_claude_args(), validate_model(model_input), validate_max_turns(max_turns_input)
-    )
+def test_no_rule_uses_a_single_slash_path():
+    # In a settings file /x is relative to that file's directory, not the root, so it would
+    # miss the path it means. An absolute path takes two slashes.
+    permissions = _permissions()
+    rules = [*permissions["allow"], *permissions["deny"]]
 
-    tokens = shell_quote_parse(claude_args)
-
-    assert [token for token in tokens if isinstance(token, dict) and "comment" in token] == []
+    assert [rule for rule in rules if re.search(r"\(/[^/]", rule)] == []
 
 
-def test_a_comment_on_the_first_line_drops_every_later_flag():
-    # The bug the two tests above guard against: the action's prefix turns a whole-line
-    # comment into a mid-line one, which ends the input.
-    commented = "# the sandbox\n" + _workflow_claude_args()
+def test_claude_args_holds_only_the_model_turn_cap_setting_sources_and_schema():
+    # The action puts its own flags in front, so a # here would end the input early.
+    claude_args: str = _claude_step()["with"]["claude_args"]
 
-    options = _options(True, DEFAULT_MODEL, DEFAULT_MAX_TURNS, commented)
-
-    assert (options.model, options.allowed_tools, options.has_json_schema) == (None, None, False)
+    assert "#" not in claude_args
+    assert claude_args.split() == [
+        *("--model", "${{", "needs.gate.outputs.model", "}}"),
+        *("--max-turns", "${{", "needs.gate.outputs.max-turns", "}}"),
+        *("--setting-sources", "user"),
+        *("--json-schema", "'${{", "steps.load.outputs.schema", "}}'"),
+    ]
 
 
 _MODEL_CHARACTERS = "ABCXYZabcxyz0189._-[]"
@@ -206,18 +109,15 @@ _MODEL_CHARACTERS = "ABCXYZabcxyz0189._-[]"
         "claude-sonnet-4-5[1m]",
     ],
 )
-def test_every_accepted_model_is_one_shell_word_without_a_hash(model):
+def test_every_accepted_model_is_one_word_without_a_hash_or_quote(model):
     assert validate_model(model) == model
-    assert shell_quote_parse(model) == [model]
+    assert shlex.split(model) == [model]
     assert "#" not in model
 
 
 @pytest.mark.parametrize("value", [str(turns) for turns in range(1, MAX_TURNS_LIMIT + 1)])
-def test_every_accepted_turn_cap_is_one_shell_word_without_a_hash(value):
-    turns = str(validate_max_turns(value))
-
-    assert shell_quote_parse(turns) == [turns]
-    assert "#" not in turns
+def test_every_accepted_turn_cap_is_a_plain_number(value):
+    assert str(validate_max_turns(value)).isdigit()
 
 
 def _strings_in(value: object) -> list[str]:
@@ -495,13 +395,3 @@ def test_the_issue_input_lands_where_the_prompt_tells_claude_to_read_it():
     words = shlex.split(step["run"])
 
     assert words[words.index("--output") + 1] == f"$GITHUB_WORKSPACE/{INPUT_PATH}"
-
-
-def test_the_parser_port_names_the_claude_code_action_sha_the_workflow_pins():
-    pinned = _claude_step()["uses"].removeprefix("anthropics/claude-code-action@")
-
-    assert pinned == PORTED_ACTION_SHA, (
-        f"triage.yml pins claude-code-action {pinned}, but the port was copied from "
-        f"{PORTED_ACTION_SHA}. Recheck the port against the new version's source "
-        '(README.md, "Bumping claude-code-action"), then update PORTED_ACTION_SHA.'
-    )
