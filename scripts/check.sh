@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The repo's check command: the pre-commit hooks on all files (all but
-# no-commit-to-branch and leak-check), then the tests.
+# The repo's check command: the pre-commit hooks on all files (all but the
+# commit guards below), then the tests.
 # CI runs it on every PR and push to main. It syncs the environment itself, so it
 # runs from a fresh clone with only uv installed.
 set -euo pipefail

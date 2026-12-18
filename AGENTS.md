@@ -20,7 +20,7 @@ Single-context: a root `GLOSSARY.md` holds the canonical terms and the words to 
 
 ### Project facts for shared workflows
 
-- **Check command**: `bash scripts/check.sh`. It syncs the uv environment, runs the pre-commit hooks on all files (ruff, ruff format, mypy, actionlint, check-dependabot; `no-commit-to-branch` and `leak-check` guard commits, not trees, so it leaves them out) and then the tests. CI runs it on every PR and push to `main`; run it before opening a PR.
+- **Check command**: `bash scripts/check.sh`. It syncs the uv environment, runs the hooks in `.pre-commit-config.yaml` on all files, except those that guard commits, not trees, and then runs the tests. CI runs it on every PR and push to `main`; run it before opening a PR.
 - **Test suite**: `uv run pytest -q`.
 - **Coding standards**: `CODING_STANDARDS.md`, read at review time.
 - **Python**: run it through `uv` (`uv run python ...`, `uv run pytest`), never a bare `python`. The version is in `.python-version`.
@@ -37,7 +37,7 @@ npx skills add aaronsilinskas/ai-skills -a claude-code --copy -y
 
 Then, once per clone, from the main checkout: `uv sync` and `uv run pre-commit install`. pre-commit blocks commits to `main` (`no-commit-to-branch`), so work on a branch.
 
-The `leak-check` hook refuses a commit that names anything private. It needs the maintainer's private setup, and refuses every commit made without it. Its scripts in `.leak-check/` are copies kept equal to their upstream source, so don't edit them; the linters leave them alone.
+The `leak-check` hook refuses a commit that names anything private. It needs the maintainer's private setup, and refuses every commit made without it. Its scripts in `.leak-check/` are copies kept equal to their upstream source, so don't edit them.
 
 Never run `pre-commit install` from a worktree. Every worktree of a clone shares one hook, which runs pre-commit from the Python it was installed with. Installed from the main checkout, it points at that checkout's `.venv` and works in every worktree, with or without uv. Installed from a worktree, it breaks once that worktree is removed; rerun `uv run pre-commit install` from the main checkout to fix it.
 

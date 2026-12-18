@@ -16,8 +16,7 @@ repos:
       - id: check-dependabot
   - repo: local
     hooks:
-      # Refuses a commit that names anything from the maintainer's private setup. It reads that
-      # setup, so it refuses every commit made without it. .leak-check/ holds upstream copies.
+      # Refuses a commit that names anything from the maintainer's private setup.
       - id: leak-check
         name: leak check
         entry: sh .leak-check/staged.sh
