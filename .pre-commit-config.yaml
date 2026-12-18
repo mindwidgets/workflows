@@ -16,6 +16,14 @@ repos:
       - id: check-dependabot
   - repo: local
     hooks:
+      # Refuses a commit that names anything from the maintainer's private setup. It reads that
+      # setup, so it refuses every commit made without it. .leak-check/ holds upstream copies.
+      - id: leak-check
+        name: leak check
+        entry: sh .leak-check/staged.sh
+        language: system
+        pass_filenames: false
+        always_run: true
       # ruff runs from the uv environment, so commits, check.sh and CI use the version in uv.lock.
       - id: ruff-check
         name: ruff check

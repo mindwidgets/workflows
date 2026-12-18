@@ -22,6 +22,10 @@ pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100
+# .leak-check/ holds copies of upstream scripts, kept byte-for-byte; force-exclude keeps
+# ruff off them even when pre-commit names them.
+extend-exclude = [".leak-check"]
+force-exclude = true
 
 [tool.ruff.lint]
 select = [
@@ -41,7 +45,7 @@ select = [
 python_version = "3.14"
 # Every .py file in the repo, wherever a workflow's scripts and tests sit.
 files = ["."]
-exclude = ['^\.venv/', '^\.claude/']
+exclude = ['^\.venv/', '^\.claude/', '^\.leak-check/']
 explicit_package_bases = true
 strict = true
 warn_unused_ignores = true
