@@ -32,8 +32,8 @@ def _caller_example() -> dict[Any, Any]:
 
 
 def _calling_job() -> dict[str, Any]:
-    job: dict[str, Any]
-    (job,) = _caller_example()["jobs"].values()
+    jobs: list[dict[str, Any]] = list(_caller_example()["jobs"].values())
+    (job,) = jobs
     return job
 
 
