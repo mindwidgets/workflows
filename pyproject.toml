@@ -14,7 +14,7 @@ dev = [
     "pytest>=9.0",
     "pyyaml>=6.0.5",
     "ruff>=0.17.8",
-    "types-pyyaml>=6.0.12.20261206",
+    "types-pyyaml>=6.0.12.20261217",
 ]
 
 [tool.pytest.ini_options]
