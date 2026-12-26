@@ -36,8 +36,10 @@ _CLAUDE_SECRETS = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")
 
 
 def _claude_step() -> dict[str, Any]:
-    step: dict[str, Any]
-    (step,) = (step for step in _JOBS["triage"]["steps"] if step.get("id") == "claude")
+    steps: list[dict[str, Any]] = [
+        step for step in _JOBS["triage"]["steps"] if step.get("id") == "claude"
+    ]
+    (step,) = steps
     return step
 
 
