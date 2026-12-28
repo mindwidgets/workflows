@@ -12,11 +12,11 @@ GitHub Issues in `mindwidgets/workflows` via the `gh` CLI. Before reading or cre
 
 ### Triage labels
 
-Default triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`), plus `idea`/`spec`. See `docs/agents/triage-labels.md`.
+Default names for the triage, `idea` and `wayfinder:*` labels. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-Single-context: a root `GLOSSARY.md` holds the canonical terms and the words to avoid; add a term there the first time it needs pinning down. Record design decisions in `docs/adr/`, created when the first one is needed.
+Single-context: a root `GLOSSARY.md` holds the canonical terms and the words to avoid; add a term there the first time it needs pinning down. Record design decisions in `docs/adr/`, created when the first one is needed. See `docs/agents/domain.md`.
 
 ### Project facts for shared workflows
 
