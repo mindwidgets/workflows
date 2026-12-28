@@ -1,28 +1,26 @@
 # Triage Labels
 
-Labels used on this repo's issue tracker. Most are **triage roles** the skills speak in terms of; others (like `idea`) sit outside the triage flow.
+The skills speak in terms of roles: five triage states, `idea` for `to-idea`, and five for `wayfinder`. This file maps each role to the actual label string used in this repo's issue tracker.
 
-## Triage roles
-
-The skills speak in terms of five canonical triage roles. This section maps those roles to the actual label strings used in this repo's backlog.
-
-| Canonical role    | Label in our backlog | Meaning                                  |
-| ----------------- | -------------------- | ---------------------------------------- |
-| `needs-triage`    | `needs-triage`       | Maintainer needs to evaluate this issue  |
-| `needs-info`      | `needs-info`         | Waiting on reporter for more information |
-| `ready-for-agent` | `ready-for-agent`    | Fully specified, ready for an AFK agent  |
-| `ready-for-human` | `ready-for-human`    | Requires human implementation            |
-| `wontfix`         | `wontfix`            | Will not be actioned                     |
+| Role in the skills    | Label in our tracker  | Meaning                                  |
+| --------------------- | --------------------- | ---------------------------------------- |
+| `needs-triage`        | `needs-triage`        | Maintainer needs to evaluate this issue  |
+| `needs-info`          | `needs-info`          | Waiting on reporter for more information |
+| `ready-for-agent`     | `ready-for-agent`     | Fully specified, ready for an AFK agent  |
+| `ready-for-human`     | `ready-for-human`     | Requires human implementation            |
+| `wontfix`             | `wontfix`             | Will not be actioned                     |
+| `idea`                | `idea`                | Idea captured to revisit later           |
+| `wayfinder:map`       | `wayfinder:map`       | The map issue of a `wayfinder` run       |
+| `wayfinder:research`  | `wayfinder:research`  | Ticket that reads sources for a fact     |
+| `wayfinder:prototype` | `wayfinder:prototype` | Ticket that builds a rough artifact      |
+| `wayfinder:grilling`  | `wayfinder:grilling`  | Ticket settled by grilling the user      |
+| `wayfinder:task`      | `wayfinder:task`      | Ticket for manual work before a decision |
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
-## Other labels
+Edit the "Label in our tracker" column to match whatever vocabulary you actually use, except the `wayfinder:*` names, which `wayfinder` applies as they are.
 
-These sit **outside** the triage state machine (`triage` ignores them); they mark stages of the idea → spec → tickets pipeline.
+## This repo's notes
 
-| Label  | Used by                          | Meaning                                                                                                   |
-| ------ | -------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `idea` | `to-idea`                        | A discovery or idea captured to revisit later — a parking-lot stub, not a spec or a triaged item.          |
-| `spec` | `grill-with-docs` (publish step) | A published spec (product requirements) issue — the source of truth for a feature, ready for `to-tickets`. |
-
-An `idea` is a placeholder you revisit deliberately (`gh issue list --label idea`). A spec is published only at the end of grilling, so every `spec` issue is already grilled and ready for `to-tickets` to break into implementation tickets.
+- An `idea` is a placeholder you revisit deliberately (`gh issue list --label idea`); `triage` ignores it.
+- The `spec` label marks older spec issues. No skill applies it now.
